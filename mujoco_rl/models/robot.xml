@@ -1,0 +1,91 @@
+<mujoco model="bcr_arm">
+  <compiler angle="radian" meshdir="../../src/bcr_arm_description/meshes"/>
+
+  <asset>
+    <mesh name="base_joint" content_type="model/stl" file="base_joint.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_shaft_j1" content_type="model/stl" file="joint_shaft_j1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link_l1" content_type="model/stl" file="link_l1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_housing_j2" content_type="model/stl" file="joint_housing_j2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_output_j2" content_type="model/stl" file="joint_output_j2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_housing_j3" content_type="model/stl" file="joint_housing_j3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_shaft_j3" content_type="model/stl" file="joint_shaft_j3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link_l2" content_type="model/stl" file="link_l2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_housing_j4" content_type="model/stl" file="joint_housing_j4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_output_j4" content_type="model/stl" file="joint_output_j4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_housing_j5" content_type="model/stl" file="joint_housing_j5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_shaft_j5" content_type="model/stl" file="joint_shaft_j5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link_l3" content_type="model/stl" file="link_l3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_housing_j6" content_type="model/stl" file="joint_housing_j6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_output_j6" content_type="model/stl" file="joint_output_j6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_housing_j7" content_type="model/stl" file="joint_housing_j7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="joint_shaft_j7" content_type="model/stl" file="joint_shaft_j7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link_l4" content_type="model/stl" file="link_l4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="tool_flange" content_type="model/stl" file="tool_flange.stl" scale="0.001 0.001 0.001"/>
+  </asset>
+
+  <worldbody>
+    <geom pos="-2.66815e-20 0 -2.98372e-16" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="base_joint"/>
+    <geom size="0.07 0.025" pos="0 0 0.05" type="cylinder"/>
+    <body name="link1" pos="0 0 0.025">
+      <inertial pos="0 0 0" mass="1.5" diaginertia="0.01 0.01 0.01"/>
+      <joint name="joint1" range="-6.28 6.28" actuatorfrcrange="-100 100"/>
+      <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_shaft_j1"/>
+      <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="link_l1"/>
+      <geom pos="0 0 0.2" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_housing_j2"/>
+      <geom size="0.03 0.09" pos="0 0 0.1" type="cylinder"/>
+      <body name="link2" pos="0 0 0.2">
+        <inertial pos="0 0 0" mass="1.5" diaginertia="0.01 0.01 0.01"/>
+        <joint name="joint2" range="-2 2" actuatorfrcrange="-100 100" axis="1 0 0"/>
+        <geom pos="-3.46945e-16 0 -4.01155e-18" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_output_j2"/>
+        <geom pos="0.065 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_housing_j3"/>
+        <geom size="0.03 0.04875" pos="0.0325 0 0" quat="0.707107 0 0.707107 0" type="cylinder"/>
+        <body name="link3" pos="0.065 0 0">
+          <inertial pos="0 0 0" mass="1.2" diaginertia="0.01 0.01 0.01"/>
+          <joint name="joint3" range="-6.28 6.28" actuatorfrcrange="-100 100"/>
+          <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_shaft_j3"/>
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="link_l2"/>
+          <geom pos="0 0 0.41" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_housing_j4"/>
+          <geom size="0.03 0.19475" pos="0 0 0.205" type="cylinder"/>
+          <body name="link4" pos="0 0 0.41">
+            <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+            <joint name="joint4" range="-2 2" actuatorfrcrange="-80 80" axis="1 0 0"/>
+            <geom pos="3.747e-16 0 -3.68629e-18" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_output_j4"/>
+            <geom pos="-0.065 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_housing_j5"/>
+            <geom size="0.03 0.04875" pos="-0.0325 0 0" quat="0.707107 0 0.707107 0" type="cylinder"/>
+            <body name="link5" pos="-0.065 0 0">
+              <inertial pos="0 0 0" mass="0.8" diaginertia="0.01 0.01 0.01"/>
+              <joint name="joint5" range="-6.28 6.28" actuatorfrcrange="-50 50"/>
+              <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_shaft_j5"/>
+              <geom pos="-7.58942e-19 -1.0842e-19 -3.33067e-16" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="link_l3"/>
+              <geom pos="0 0 0.31" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_housing_j6"/>
+              <geom size="0.025 0.14725" pos="0 0 0.155" type="cylinder"/>
+              <body name="link6" pos="0 0 0.31">
+                <inertial pos="0 0 0" mass="0.5" diaginertia="0.01 0.01 0.01"/>
+                <joint name="joint6" range="-2 2" actuatorfrcrange="-50 50" axis="1 0 0"/>
+                <geom pos="-3.19189e-16 0 -3.03577e-18" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_output_j6"/>
+                <geom pos="0.06 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_housing_j7"/>
+                <geom size="0.03 0.045" pos="0.03 0 0" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                <body name="flange" pos="0.06 0 0">
+                  <inertial pos="0.00571429 0 0.0137321" quat="0.980626 0 0.19589 0" mass="0.35" diaginertia="0.0104656 0.0104656 0.010001"/>
+                  <joint name="joint7" range="-6.28 6.28" actuatorfrcrange="-30 30"/>
+                  <site name="ee_site" pos="0 0 0.11" size="0.01" rgba="1 0 0 1"/>
+                  <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="joint_shaft_j7"/>
+                  <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="link_l4"/>
+                  <geom pos="0 0 0.105" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" mesh="tool_flange"/>
+                  <geom size="0.025 0.04725" pos="0 0 0.0525" type="cylinder"/>
+                  <frame pos="0.04 0 0.096125">
+                    <geom size="0.003125 0.01 0.003125" type="box" contype="0" conaffinity="0" group="1" rgba="0.165 0.165 0.165 1" density="0"/>
+                    <geom size="0.003125 0.01 0.003125" type="box" rgba="0.165 0.165 0.165 1"/>
+                    <frame pos="0.0125 0 0">
+                      <frame quat="0.5 -0.5 0.5 -0.5"/>
+                    </frame>
+                  </frame>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

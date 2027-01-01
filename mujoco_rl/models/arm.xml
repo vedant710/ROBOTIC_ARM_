@@ -1,0 +1,37 @@
+<mujoco model="arm_scene">
+  <include file="robot.xml"/>
+
+  <option timestep="0.002" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.3 0.3 0.3" diffuse="0.5 0.5 0.5"/>
+  </visual>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.3 0.4" rgb2="0.3 0.4 0.5" width="300" height="300"/>
+    <material name="grid" texture="grid" texrepeat="4 4"/>
+  </asset>
+
+  <worldbody>
+    <light pos="1 1 2.5" dir="-0.4 -0.4 -1"/>
+    <geom name="floor" type="plane" size="2 2 0.1" material="grid"/>
+    <camera name="front" pos="1.8 0 0.8" xyaxes="0 1 0 -0.2 0 1"/>
+    <body name="target" mocap="true">
+      <geom type="sphere" size="0.025" rgba="0 1 0 0.5" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="world" body2="link1"/>
+  </contact>
+
+  <actuator>
+    <motor name="joint1_motor" joint="joint1" ctrlrange="-100 100"/>
+    <motor name="joint2_motor" joint="joint2" ctrlrange="-100 100"/>
+    <motor name="joint3_motor" joint="joint3" ctrlrange="-100 100"/>
+    <motor name="joint4_motor" joint="joint4" ctrlrange="-80 80"/>
+    <motor name="joint5_motor" joint="joint5" ctrlrange="-50 50"/>
+    <motor name="joint6_motor" joint="joint6" ctrlrange="-50 50"/>
+    <motor name="joint7_motor" joint="joint7" ctrlrange="-30 30"/>
+  </actuator>
+</mujoco>
