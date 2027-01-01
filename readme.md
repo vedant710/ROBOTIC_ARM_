@@ -2,7 +2,7 @@
 
 **An open-source robotic arm platform for learning perception, planning and control, with a simulation-first pick-and-place workflow.**
 
-ROBOTIC_ARM_ is a ROS 2 workspace for a 7-DoF arm working on a table. It can move in joint space or in Cartesian (TCP) space, plan its own trajectories, and react to marker poses from a perception node. It is built as a **learning platform**: each layer (kinematics, planning, control, perception, simulation) is a separate piece you can read, replace or extend to test your own algorithms and concepts. It is built **simulation-first**, so anyone can develop and test ideas without owning hardware.
+ROBOTIC_ARM_ is a ROS 2 workspace for a 7-DoF arm working on a table. It can move in joint space or in Cartesian (TCP) space, plan its own trajectories, and accept marker poses from a perception layer. It detects ArUco markers from an overhead camera, and a MuJoCo reinforcement learning track teaches the arm to reach targets by itself. It is built as a **learning platform**: each layer (kinematics, planning, control, perception, simulation) is a separate piece you can read, replace or extend to test your own algorithms and concepts. It is built **simulation-first**, so anyone can develop and test ideas without owning hardware.
 
 > **Safety notice:** ROBOTIC_ARM_ is a research and education project. Test in simulation first. Before using real hardware, add joint limits, speed limits and an emergency stop, and always supervise the arm.
 
@@ -20,21 +20,23 @@ ROBOTIC_ARM_ is a ROS 2 workspace for a 7-DoF arm working on a table. It can mov
 1. [Why this project exists](#why-this-project-exists)
 2. [Project goals](#project-goals)
 3. [What works today](#what-works-today)
-4. [Architecture](#architecture)
-5. [Repository structure](#repository-structure)
-6. [Requirements](#requirements)
-7. [Installation](#installation)
-8. [Quick start](#quick-start)
-9. [Launch options](#launch-options)
-10. [Topics, services and sensors](#topics-services-and-sensors)
-11. [Package reference](#package-reference)
-12. [Controller configuration](#controller-configuration)
-13. [Writing your own perception and AI nodes](#writing-your-own-perception-and-ai-nodes)
-14. [Verifying your setup](#verifying-your-setup)
-15. [Roadmap](#roadmap)
-16. [Troubleshooting](#troubleshooting)
-17. [Contributing](#contributing)
-18. [License](#license)
+4. [ArUco perception](#aruco-perception)
+5. [Learning trajectories with MuJoCo](#learning-trajectories-with-mujoco)
+6. [Architecture](#architecture)
+7. [Repository structure](#repository-structure)
+8. [Requirements](#requirements)
+9. [Installation](#installation)
+10. [Quick start](#quick-start)
+11. [Launch options](#launch-options)
+12. [Topics, services and sensors](#topics-services-and-sensors)
+13. [Package reference](#package-reference)
+14. [Controller configuration](#controller-configuration)
+15. [Writing your own perception and AI nodes](#writing-your-own-perception-and-ai-nodes)
+16. [Verifying your setup](#verifying-your-setup)
+17. [Roadmap](#roadmap)
+18. [Troubleshooting](#troubleshooting)
+19. [Contributing](#contributing)
+20. [License](#license)
 
 ---
 
@@ -63,16 +65,101 @@ Robot arms are hard to learn on. Industrial arms are expensive and closed, and m
 | Joint-space and TCP-waypoint controller, switched by service | Working |
 | Numpy kinematics (FK, Jacobian, damped least-squares IK) | Working |
 | Eased joint and straight-line Cartesian trajectories with speed limits | Working |
-| `goto_marker` service driven by `/perception/marker_pose` | Implemented |
+| `goto_marker` service driven by `/perception/marker_pose` | Implemented, waiting for the detector to publish poses |
 | `ArmClient` Python helper and demo script | Working |
 | MoveIt 2 configuration | Included |
 | Isaac Sim USD description and launch file | Included, untested here |
-| Perception node that publishes marker poses | **Planned: contributions welcome** |
+| ArUco detection, debug image and per-marker position estimate | Working |
+| Publishing marker poses on `/perception/marker_pose` | **In progress** |
+| MuJoCo arm model, computed torque demo and PPO reach training | Working |
 | Gripper and full pick-and-place sequence | **Planned** |
 | AI object detection and task selection | **Planned** |
 | Real hardware | Planned |
 
-The simulation, kinematics, planning and control foundation is in place. Perception, grasping and AI are where most of the manipulation features will be built, and they are ready for contributors.
+The simulation, kinematics, planning and control foundation is in place, and marker detection has started. The next step is connecting detection to motion, followed by grasping and AI.
+
+---
+
+## ArUco perception
+
+The `arm_perception` package provides one node, `detect_aruco`.
+
+```bash
+ros2 run arm_perception detect_aruco
+ros2 run rqt_image_view rqt_image_view   # select /perception/debug_image
+```
+
+What it does now:
+
+1. Reads the overhead camera image and camera intrinsics.
+2. Detects ArUco markers and draws them on `/perception/debug_image`.
+3. For supported IDs, estimates the position with `solvePnP` and logs it **in the camera frame**.
+
+It does not yet transform the pose into `base_link` or publish it, so `goto_marker` has no input from this node.
+
+| Parameter | Default |
+|---|---|
+| `image_topic` | `/overhead_camera/image_raw` |
+| `camera_info_topic` | `/overhead_camera/camera_info` |
+| `target_frame` | `base_link` (not used yet) |
+| `dictionary` | `DICT_4X4_50` |
+| `marker_length` | `0.057` m |
+| `supported_ids` | `[0, 1, 2]` |
+| `max_reproj_px` | `3.0` (not used yet) |
+
+---
+
+## Learning trajectories with MuJoCo
+
+`mujoco_rl/` is a standalone Python track, separate from ROS 2, where the same 7-DoF arm learns to make its own trajectories. It has a `COLCON_IGNORE` file, so `colcon build` skips it.
+
+| File | What it does |
+|---|---|
+| `scripts/urdf_converter.py` | Converts the BCR arm URDF and `.dae` meshes into `models/robot.xml` and `.stl` meshes |
+| `models/arm.xml` | Scene: includes `robot.xml` and adds 7 torque motors, floor, light, `front` camera and a green target sphere |
+| `scripts/control_arm.py` | Baseline: computed torque control along a smooth 3 s trajectory to a fixed joint goal |
+| `envs/arm_env.py` | `ReachEnv`, a Gymnasium environment for reaching random targets |
+| `scripts/train.py` | Trains a PPO policy with Stable-Baselines3 |
+| `scripts/watch.py` | Plays the trained policy and prints the final distance |
+
+### Setup and run
+
+Run everything from the repository root. ROS 2 is not needed.
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install mujoco gymnasium numpy stable-baselines3 viser mjviser trimesh pycollada
+
+python -m mujoco_rl.scripts.control_arm          # computed torque demo
+python -m mujoco_rl.scripts.train                # 500,000 steps
+python -m mujoco_rl.scripts.train 2000000        # or choose the number of steps
+python -m mujoco_rl.scripts.watch                # watch the trained policy
+```
+
+The viewer scripts print a local web address; open it in your browser. Training saves `mujoco_rl/checkpoints/reach_ppo.zip`, which is not committed, so train once before running `watch`.
+
+The generated model is included. Rerun `python mujoco_rl/scripts/urdf_converter.py` only after changing the URDF or meshes.
+
+### The reach task
+
+| Item | Definition |
+|---|---|
+| Action (7) | Values in [-1, 1]; each changes a joint's target angle by up to 0.05 rad, within joint limits |
+| Low-level control | Computed torque (Kp 100, Kd 20) tracks the targets at 500 Hz; the policy acts at 20 Hz |
+| Observation (30) | Joint positions (7), velocities (7), target angles (7), tip position (3), target position (3), tip-to-target vector (3) |
+| Reward | Negative distance to target, minus 0.01 × squared action, plus 1 when within 5 cm |
+| Reset | Random start pose and random reachable target, both with the tip above 0.2 m |
+| Episode | 200 steps (10 s) |
+
+A local test run finished 6 to 25 mm from the target.
+
+### Next
+
+- Train longer, for example on Google Colab, and watch through an `mjviser` share link
+- Penalise collisions and measure success rate over many targets
+- Learn more expressive, interactive motions
+- Bring the trained policy into the ROS 2 / Gazebo side
 
 ---
 
@@ -96,8 +183,8 @@ flowchart TB
         JS["/joint_states"]
     end
 
-    subgraph PER["Perception layer (planned)"]
-        MARK["marker detector\nArUco to pose"]
+    subgraph PER["Perception layer (in progress)"]
+        MARK["detect_aruco\nArUco detection"]
         DETECT["object detector"]
     end
 
@@ -121,7 +208,7 @@ flowchart TB
     BRIDGE --> OVH & WRIST & JS
     OVH --> MARK
     WRIST --> DETECT
-    MARK -->|"/perception/marker_pose"| NODE
+    MARK -.->|"/perception/marker_pose (planned)"| NODE
     DETECT -.-> TASK
     TASK --> CLIENT
     CLIENT -->|"topics + services"| NODE
@@ -137,7 +224,7 @@ flowchart TB
 | **Simulation** | `arm_simulation`, `bcr_arm_gazebo`, `bcr_arm_description` | Arm model, Gazebo worlds, camera bridges, `ros2_control` controllers |
 | **Control** | `arm_control` | Joint and TCP modes, kinematics, trajectory generation, marker approach |
 | **Planning (optional)** | `bcr_arm_moveit_config` | MoveIt 2 setup to compare against the built-in planner |
-| **Perception** | _planned_ | Turn camera images into `/perception/marker_pose` |
+| **Perception** | `arm_perception` | Detect ArUco markers; publishing `/perception/marker_pose` is in progress |
 | **AI** | _planned_ | Object detection and task selection |
 
 ### Modes
@@ -165,44 +252,51 @@ The TCP is the flange frame plus a configurable offset (see [Controller configur
 
 ## Repository structure
 
-This repository contains ROS 2 packages at its root. Clone it into the `src/` folder of a colcon workspace (see [Installation](#installation)).
+The repository is a colcon workspace: all ROS 2 packages are in `src/` (see [Installation](#installation)).
 
 ```
 ROBOTIC_ARM_/
-├── arm_control/                  # Controller, kinematics, planning, client
-│   ├── arm_control/
-│   │   ├── arm_controller.py         # Main node: modes, topics, services
-│   │   ├── kinematics.py             # numpy FK / Jacobian / IK (no ROS imports)
-│   │   ├── planning.py               # Joint and Cartesian trajectories (no ROS imports)
-│   │   ├── client.py                 # ArmClient helper for your own scripts
-│   │   └── example_client.py         # Demo: joint move, TCP path, mode checks
-│   ├── config/arm_controller.yaml    # Speeds, home pose, TCP offset, marker settings
-│   ├── launch/arm_controller.launch.py
-│   └── README.md                     # Controller interface summary
+├── mujoco_rl/                    # MuJoCo + RL (no ROS needed)
+│   ├── envs/  models/  scripts/
 │
-├── arm_simulation/               # Pick-and-place table scene
-│   ├── launch/
-│   │   ├── arm_table.launch.py       # Gazebo + arm + bridges + controllers
-│   │   └── arm_table_rviz.launch.py  # Same, plus RViz
-│   ├── worlds/pick_place_table.world
-│   ├── models/                       # table, aruco_box_red / green / blue
-│   └── config/arm_table.rviz
-│
-├── bcr_arm_description/          # Arm model (Black Coffee Robotics, Apache-2.0)
-│   ├── urdf/                         # xacro, ros2_control, depth camera, USD
-│   ├── meshes/                       # .dae / .stl meshes
-│   ├── launch/ and rviz/
-│   └── LICENSE
-│
-├── bcr_arm_gazebo/               # Gazebo launch files, worlds and object models
-│   ├── launch/                       # bcr_arm.gazebo / bringup.gazebo launch files
-│   ├── worlds/                       # empty.world, house.world
-│   ├── models/                       # coke_can, cardboard_box, mustard, ...
-│   └── scripts/                      # control_arm_cli.py, test_arm_movement.py
-│
-└── bcr_arm_moveit_config/        # MoveIt 2 configuration
-    ├── config/                       # SRDF, joint limits, controllers, kinematics
-    └── launch/                       # demo, move_group, Gazebo and Isaac launches
+└── src/
+    ├── arm_control/                  # Controller, kinematics, planning, client
+    │   ├── arm_control/
+    │   │   ├── arm_controller.py         # Main node: modes, topics, services
+    │   │   ├── kinematics.py             # numpy FK / Jacobian / IK (no ROS imports)
+    │   │   ├── planning.py               # Joint and Cartesian trajectories (no ROS imports)
+    │   │   ├── client.py                 # ArmClient helper for your own scripts
+    │   │   └── example_client.py         # Demo: joint move, TCP path, mode checks
+    │   ├── config/arm_controller.yaml    # Speeds, home pose, TCP offset, marker settings
+    │   ├── launch/arm_controller.launch.py
+    │   └── README.md                     # Controller interface summary
+    │
+    ├── arm_simulation/               # Pick-and-place table scene
+    │   ├── launch/
+    │   │   ├── arm_table.launch.py       # Gazebo + arm + bridges + controllers
+    │   │   └── arm_table_rviz.launch.py  # Same, plus RViz
+    │   ├── worlds/pick_place_table.world
+    │   ├── models/                       # table, aruco_box_red / green / blue
+    │   └── config/arm_table.rviz
+    │
+    ├── arm_perception/               # ArUco detection
+    │   └── arm_perception/aruco_detection.py
+    │
+    ├── bcr_arm_description/          # Arm model (Black Coffee Robotics, Apache-2.0)
+    │   ├── urdf/                         # xacro, ros2_control, depth camera, USD
+    │   ├── meshes/                       # .dae / .stl meshes
+    │   ├── launch/ and rviz/
+    │   └── LICENSE
+    │
+    ├── bcr_arm_gazebo/               # Gazebo launch files, worlds and object models
+    │   ├── launch/                       # bcr_arm.gazebo / bringup.gazebo launch files
+    │   ├── worlds/                       # empty.world, house.world
+    │   ├── models/                       # coke_can, cardboard_box, mustard, ...
+    │   └── scripts/                      # control_arm_cli.py, test_arm_movement.py
+    │
+    └── bcr_arm_moveit_config/        # MoveIt 2 configuration
+        ├── config/                       # SRDF, joint limits, controllers, kinematics
+        └── launch/                       # demo, move_group, Gazebo and Isaac launches
 ```
 
 ---
@@ -251,6 +345,8 @@ sudo apt install -y \
   ros-<distro>-tf2-ros \
   ros-<distro>-rqt-image-view \
   python3-numpy \
+  python3-opencv \
+  ros-<distro>-cv-bridge \
   python3-colcon-common-extensions \
   python3-rosdep
 ```
@@ -258,9 +354,7 @@ sudo apt install -y \
 ### 3. Clone into a workspace
 
 ```bash
-mkdir -p ~/arm_ws/src
-cd ~/arm_ws/src
-git clone https://github.com/vedant710/ROBOTIC_ARM_.git
+git clone https://github.com/vedant710/ROBOTIC_ARM_.git ~/arm_ws
 cd ~/arm_ws
 ```
 
@@ -410,6 +504,8 @@ ros2 launch bcr_arm_moveit_config bcr_arm_moveit_gazebo.launch.py
 | `/arm_control/tcp_waypoints` | `geometry_msgs/PoseArray` | tcp | Several waypoints, appended in order |
 | `/perception/marker_pose` | `geometry_msgs/PoseStamped` | any (stored) | Latest marker pose, used by `goto_marker` |
 
+The perception node also publishes `/perception/debug_image` (`sensor_msgs/Image`).
+
 ### Controller outputs
 
 | Topic | Type | Meaning |
@@ -435,6 +531,9 @@ ros2 launch bcr_arm_moveit_config bcr_arm_moveit_gazebo.launch.py
 ---
 
 ## Package reference
+
+### `arm_perception`
+The `detect_aruco` node. See [ArUco perception](#aruco-perception).
 
 ### `arm_control`
 One node, `arm_controller`, with two exclusive motion spaces. It reads the URDF from `/robot_description`, builds a kinematic chain, and sends `FollowJointTrajectory` goals. Switching modes cancels any running motion by default.
@@ -462,7 +561,7 @@ MoveIt 2 configuration: SRDF, joint limits, controllers, kinematics, Pilz Cartes
 
 ## Controller configuration
 
-All tunable parameters live in `arm_control/config/arm_controller.yaml`:
+All controller parameters live in `src/arm_control/config/arm_controller.yaml`:
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -489,7 +588,7 @@ Start slow: keep `joint_speed_scale` and `tcp_linear_speed` low until you have c
 
 The controller only needs one thing from perception: a `geometry_msgs/PoseStamped` on `/perception/marker_pose`, expressed in the arm base frame. That makes it easy to plug in your own detector.
 
-Typical workflow, using a marker detector as an example:
+You can extend `detect_aruco` or write your own detector:
 
 1. Create a node that subscribes to `/overhead_camera/image_raw` and `/overhead_camera/camera_info`.
 2. Detect the ArUco markers (OpenCV `aruco` works well) and estimate each pose.
@@ -552,7 +651,9 @@ ros2 run arm_control example_client
 Planned work, roughly in order. Items are **not implemented yet**. Pick one and open an issue to say you are working on it.
 
 **Near term**
-- [ ] Marker detection node that publishes `/perception/marker_pose` from the overhead camera
+- [x] ArUco marker detection from the overhead camera
+- [ ] Publish marker poses in `base_link` on `/perception/marker_pose`, with a reprojection check
+- [x] MuJoCo model and PPO reach training
 - [ ] Gripper model, controller and TCP offset update
 - [ ] Full pick-and-place sequence (approach, descend, grasp, lift, place)
 - [ ] Unit tests for `kinematics.py` and `planning.py`
@@ -603,13 +704,13 @@ Contributions of every size are welcome: code, documentation, testing and ideas.
 
 | Area | Where | Difficulty |
 |---|---|---|
-| Unit tests for kinematics and planning | `arm_control/arm_control/` | Beginner |
+| Unit tests for kinematics and planning | `src/arm_control/arm_control/` | Beginner |
 | Fill in package descriptions and licenses | each `package.xml` | Beginner |
-| More example scripts with `ArmClient` | `arm_control/arm_control/example_client.py` | Beginner |
-| Marker detector node | new `perception` package | Intermediate |
+| More example scripts with `ArmClient` | `src/arm_control/arm_control/example_client.py` | Beginner |
+| Finish marker pose publishing | `src/arm_perception` | Intermediate |
 | Gripper and pick-and-place sequence | `arm_control`, `bcr_arm_description` | Intermediate |
 | Object detection with YOLO / ONNX | new `ai` package | Intermediate |
-| Collision-aware planning | `arm_control/planning.py` | Advanced |
+| Collision-aware planning | `src/arm_control/planning.py` | Advanced |
 
 **How to contribute:**
 
